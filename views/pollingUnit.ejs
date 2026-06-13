@@ -1,0 +1,142 @@
+<%- include('partials/header', { title: 'Polling Unit Results' }) %>
+
+<div class="page-hero">
+  <div class="container">
+    <span class="page-eyebrow">Question 1</span>
+    <h1 class="page-title">Polling Unit Results</h1>
+    <p class="page-desc">Select an LGA, then a ward, then a polling unit to view its election results.</p>
+  </div>
+</div>
+
+<div class="container section">
+
+  <% if (error) { %>
+    <div class="alert alert--error"><span>⚠</span> <%= error %></div>
+  <% } %>
+
+  <div class="card">
+    <h2 class="card-title">Select Polling Unit</h2>
+    <div class="chain-selects">
+
+      <div class="form-group">
+        <label class="form-label" for="lga_select">Local Government Area</label>
+        <select id="lga_select" class="form-select">
+          <option value="">— Choose LGA —</option>
+          <% lgas.forEach(l => { %>
+            <option value="<%= l.lga_id %>"><%= l.lga_name %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ward_select">Ward</label>
+        <select id="ward_select" class="form-select" disabled>
+          <option value="">— Choose Ward —</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="unit_select">Polling Unit</label>
+        <select id="unit_select" class="form-select" disabled>
+          <option value="">— Choose Polling Unit —</option>
+        </select>
+      </div>
+
+      <div class="form-group form-group--btn">
+        <button id="view_btn" class="btn btn--primary" disabled onclick="viewResult()">
+          View Results →
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <% if (results && results.length > 0) { %>
+  <div class="card results-card">
+    <div class="results-header">
+      <div>
+        <h2 class="card-title"><%= results[0].polling_unit_name %></h2>
+        <p class="results-meta"><%= results[0].ward_name %> Ward &middot; <%= results[0].lga_name %> LGA &middot; Delta State</p>
+      </div>
+      <span class="results-badge">Official Results</span>
+    </div>
+
+    <div class="results-grid">
+      <% results.forEach((r, i) => {
+        const max = results[0].party_score;
+        const pct = max > 0 ? Math.round((r.party_score / max) * 100) : 0;
+      %>
+      <div class="result-row <%= i === 0 ? 'result-row--winner' : '' %>">
+        <div class="result-rank"><%= i === 0 ? '🥇' : (i + 1) %></div>
+        <div class="result-party"><%= r.party_abbreviation %></div>
+        <div class="result-bar-wrap">
+          <div class="result-bar" style="width:<%= pct %>%"></div>
+        </div>
+        <div class="result-score"><%= Number(r.party_score).toLocaleString() %></div>
+      </div>
+      <% }) %>
+    </div>
+
+    <div class="results-total">
+      Total Votes Cast:
+      <strong>
+        <%= Number(results.reduce((s, r) => s + Number(r.party_score), 0)).toLocaleString() %>
+      </strong>
+    </div>
+  </div>
+  <% } %>
+
+</div>
+
+<script>
+  const lgaSelect = document.getElementById('lga_select');
+  const wardSelect = document.getElementById('ward_select');
+  const unitSelect = document.getElementById('unit_select');
+  const viewBtn = document.getElementById('view_btn');
+
+  lgaSelect.addEventListener('change', async () => {
+    wardSelect.innerHTML = '<option value="">— Loading... —</option>';
+    wardSelect.disabled = true;
+    unitSelect.innerHTML = '<option value="">— Choose Polling Unit —</option>';
+    unitSelect.disabled = true;
+    viewBtn.disabled = true;
+
+    if (!lgaSelect.value) return;
+
+    const res = await fetch(`/polling-unit/wards?lga_id=${lgaSelect.value}`);
+    const wards = await res.json();
+    wardSelect.innerHTML = '<option value="">— Choose Ward —</option>';
+    wards.forEach(w => {
+      wardSelect.innerHTML += `<option value="${w.ward_id}">${w.ward_name}</option>`;
+    });
+    wardSelect.disabled = false;
+  });
+
+  wardSelect.addEventListener('change', async () => {
+    unitSelect.innerHTML = '<option value="">— Loading... —</option>';
+    unitSelect.disabled = true;
+    viewBtn.disabled = true;
+
+    if (!wardSelect.value) return;
+
+    const res = await fetch(`/polling-unit/units?ward_uniqueid=${wardSelect.value}`);
+    const units = await res.json();
+    unitSelect.innerHTML = '<option value="">— Choose Polling Unit —</option>';
+    units.forEach(u => {
+      unitSelect.innerHTML += `<option value="${u.uniqueid}">${u.polling_unit_name}</option>`;
+    });
+    unitSelect.disabled = false;
+  });
+
+  unitSelect.addEventListener('change', () => {
+    viewBtn.disabled = !unitSelect.value;
+  });
+
+  function viewResult() {
+    if (unitSelect.value) {
+      window.location.href = `/polling-unit/result?polling_unit_uniqueid=${unitSelect.value}`;
+    }
+  }
+</script>
+
+<%- include('partials/footer') %>

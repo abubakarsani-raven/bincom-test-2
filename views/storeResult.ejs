@@ -1,0 +1,148 @@
+<%- include('partials/header', { title: 'Enter Results' }) %>
+
+<div class="page-hero page-hero--cta">
+  <div class="container">
+    <span class="page-eyebrow">Question 3</span>
+    <h1 class="page-title">Enter Polling Unit Results</h1>
+    <p class="page-desc">Record official results for all parties for a new polling unit.</p>
+  </div>
+</div>
+
+<div class="container section">
+
+  <% if (success) { %>
+    <div class="alert alert--success">✅ Results saved successfully!</div>
+  <% } %>
+
+  <% if (error) { %>
+    <div class="alert alert--error">⚠ <%= error %></div>
+  <% } %>
+
+  <div class="card">
+    <h2 class="card-title">Select Polling Unit</h2>
+
+    <div class="chain-selects">
+      <div class="form-group">
+        <label class="form-label">Local Government Area</label>
+        <select id="lga_select" class="form-select">
+          <option value="">— Choose LGA —</option>
+          <% lgas.forEach(l => { %>
+            <option value="<%= l.lga_id %>"><%= l.lga_name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ward</label>
+        <select id="ward_select" class="form-select" disabled>
+          <option value="">— Choose Ward —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Polling Unit</label>
+        <select id="unit_select" class="form-select" disabled>
+          <option value="">— Choose Polling Unit —</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="selected-unit-display" class="selected-unit-label" style="display:none"></div>
+  </div>
+
+  <form method="POST" action="/store" id="results-form" style="display:none">
+    <input type="hidden" name="polling_unit_uniqueid" id="polling_unit_uniqueid" />
+
+    <div class="card">
+      <h2 class="card-title">Party Scores</h2>
+      <p class="form-hint">Enter the number of votes for each party. Leave blank for 0.</p>
+
+      <div class="parties-grid">
+        <% parties.forEach(party => { %>
+        <div class="party-input-group">
+          <label class="party-label"><%= party %></label>
+          <input
+            type="number"
+            name="scores[<%= party %>]"
+            class="form-input"
+            placeholder="0"
+            min="0"
+          />
+        </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Entered By</h2>
+      <div class="form-group">
+        <label class="form-label" for="entered_by">Your Name / Agent ID</label>
+        <input
+          type="text"
+          name="entered_by"
+          id="entered_by"
+          class="form-input"
+          placeholder="e.g. John Doe / Agent-001"
+          required
+        />
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn--primary btn--large">
+      Save Results →
+    </button>
+  </form>
+</div>
+
+<script>
+  const lgaSel = document.getElementById('lga_select');
+  const wardSel = document.getElementById('ward_select');
+  const unitSel = document.getElementById('unit_select');
+  const form = document.getElementById('results-form');
+  const hiddenInput = document.getElementById('polling_unit_uniqueid');
+  const displayLabel = document.getElementById('selected-unit-display');
+
+  lgaSel.addEventListener('change', async () => {
+    wardSel.innerHTML = '<option value="">— Loading... —</option>';
+    wardSel.disabled = true;
+    unitSel.innerHTML = '<option value="">— Choose Polling Unit —</option>';
+    unitSel.disabled = true;
+    form.style.display = 'none';
+
+    if (!lgaSel.value) return;
+    const res = await fetch(`/polling-unit/wards?lga_id=${lgaSel.value}`);
+    const wards = await res.json();
+    wardSel.innerHTML = '<option value="">— Choose Ward —</option>';
+    wards.forEach(w => {
+      wardSel.innerHTML += `<option value="${w.ward_id}">${w.ward_name}</option>`;
+    });
+    wardSel.disabled = false;
+  });
+
+  wardSel.addEventListener('change', async () => {
+    unitSel.innerHTML = '<option value="">— Loading... —</option>';
+    unitSel.disabled = true;
+    form.style.display = 'none';
+
+    if (!wardSel.value) return;
+    const res = await fetch(`/polling-unit/units?ward_uniqueid=${wardSel.value}`);
+    const units = await res.json();
+    unitSel.innerHTML = '<option value="">— Choose Polling Unit —</option>';
+    units.forEach(u => {
+      unitSel.innerHTML += `<option value="${u.uniqueid}">${u.polling_unit_name}</option>`;
+    });
+    unitSel.disabled = false;
+  });
+
+  unitSel.addEventListener('change', () => {
+    if (!unitSel.value) {
+      form.style.display = 'none';
+      displayLabel.style.display = 'none';
+      return;
+    }
+    hiddenInput.value = unitSel.value;
+    displayLabel.textContent = `📍 Entering results for: ${unitSel.options[unitSel.selectedIndex].text}`;
+    displayLabel.style.display = 'block';
+    form.style.display = 'block';
+  });
+</script>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,105 @@
+<%- include('partials/header', { title: 'LGA Summary' }) %>
+
+<div class="page-hero">
+  <div class="container">
+    <span class="page-eyebrow">Question 2</span>
+    <h1 class="page-title">LGA Summary Results</h1>
+    <p class="page-desc">Summed totals from all polling units under a local government. Compare with officially announced LGA figures.</p>
+  </div>
+</div>
+
+<div class="container section">
+
+  <% if (error) { %>
+    <div class="alert alert--error"><span>⚠</span> <%= error %></div>
+  <% } %>
+
+  <div class="card">
+    <h2 class="card-title">Select Local Government</h2>
+    <form method="GET" action="/lga" class="inline-form">
+      <div class="form-group">
+        <label class="form-label" for="lga_id">Local Government Area</label>
+        <select name="lga_id" id="lga_id" class="form-select">
+          <option value="">— Choose LGA —</option>
+          <% lgas.forEach(l => { %>
+            <option value="<%= l.lga_id %>" <%= selectedLga == l.lga_id ? 'selected' : '' %>>
+              <%= l.lga_name %>
+            </option>
+          <% }) %>
+        </select>
+      </div>
+      <button type="submit" class="btn btn--primary">View Summary →</button>
+    </form>
+  </div>
+
+  <% if (results && results.length > 0) { %>
+  <div class="two-col">
+
+    <div class="card results-card">
+      <div class="results-header">
+        <div>
+          <h2 class="card-title">Polling Unit Totals</h2>
+          <p class="results-meta"><%= selectedLgaName %> LGA — summed from individual polling unit results</p>
+        </div>
+        <span class="results-badge results-badge--blue">Calculated</span>
+      </div>
+      <div class="results-grid">
+        <% const maxCalc = results[0].total_score;
+           results.forEach((r, i) => {
+          const pct = maxCalc > 0 ? Math.round((r.total_score / maxCalc) * 100) : 0;
+        %>
+        <div class="result-row <%= i === 0 ? 'result-row--winner' : '' %>">
+          <div class="result-rank"><%= i === 0 ? '🥇' : (i + 1) %></div>
+          <div class="result-party"><%= r.party_abbreviation %></div>
+          <div class="result-bar-wrap">
+            <div class="result-bar" style="width:<%= pct %>%"></div>
+          </div>
+          <div class="result-score"><%= Number(r.total_score).toLocaleString() %></div>
+        </div>
+        <% }) %>
+      </div>
+      <div class="results-total">
+        Total: <strong><%= Number(results.reduce((s,r) => s + Number(r.total_score), 0)).toLocaleString() %></strong>
+      </div>
+    </div>
+
+    <% if (announced && announced.length > 0) { %>
+    <div class="card results-card">
+      <div class="results-header">
+        <div>
+          <h2 class="card-title">Officially Announced</h2>
+          <p class="results-meta">Results as announced at the LGA collation centre</p>
+        </div>
+        <span class="results-badge results-badge--green">Official</span>
+      </div>
+      <div class="results-grid">
+        <% const maxAnn = announced[0].party_score;
+           announced.forEach((r, i) => {
+          const pct = maxAnn > 0 ? Math.round((r.party_score / maxAnn) * 100) : 0;
+        %>
+        <div class="result-row <%= i === 0 ? 'result-row--winner' : '' %>">
+          <div class="result-rank"><%= i === 0 ? '🥇' : (i + 1) %></div>
+          <div class="result-party"><%= r.party_abbreviation %></div>
+          <div class="result-bar-wrap">
+            <div class="result-bar result-bar--green" style="width:<%= pct %>%"></div>
+          </div>
+          <div class="result-score"><%= Number(r.party_score).toLocaleString() %></div>
+        </div>
+        <% }) %>
+      </div>
+      <div class="results-total">
+        Total: <strong><%= Number(announced.reduce((s,r) => s + Number(r.party_score), 0)).toLocaleString() %></strong>
+      </div>
+    </div>
+    <% } else { %>
+    <div class="card">
+      <p class="empty-note">No officially announced LGA results found for comparison.</p>
+    </div>
+    <% } %>
+
+  </div>
+  <% } %>
+
+</div>
+
+<%- include('partials/footer') %>
